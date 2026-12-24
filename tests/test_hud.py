@@ -31,3 +31,27 @@ def test_hud_themes() -> None:
         out = draw_hud(frame, get_theme(name), "Title", {"step": "00001"}, formula="x = 1")
         assert out.shape == frame.shape
         assert out.max() > 0
+
+
+def test_hud_wraps_long_telemetry() -> None:
+    frame = np.zeros((180, 320, 3), dtype=np.uint8)
+    telemetry = {
+        "step": "00090",
+        "preset": "star",
+        "harmonics": "72",
+        "freq": "440.0 Hz",
+        "phase": "0.500",
+        "scale": "pentatonic",
+        "root": "A3",
+        "synth": "sine",
+    }
+    painted = draw_hud(frame, get_theme("obsidian"), "Fourier Epicycles", telemetry, formula="z(t)")
+    short = draw_hud(
+        frame,
+        get_theme("obsidian"),
+        "Fourier Epicycles",
+        {"step": "00090"},
+        formula="z(t)",
+    )
+    assert painted.shape == frame.shape
+    assert painted[-48:].mean() > short[-48:].mean()

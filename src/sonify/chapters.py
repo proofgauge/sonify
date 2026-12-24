@@ -26,6 +26,7 @@ def chapter_marks(
         "waves": ("Source onset", "Interference", "Caustic field"),
         "boids": ("Scatter", "Flock alignment", "Swarm drift"),
         "sorting": ("Shuffle", "Comparisons", "Ordered spectrum"),
+        "pendulum": ("Release", "Chaos onset", "Trail bloom"),
     }
     names = labels.get(sim_name, ("Development", "Climax", "Resolve"))
     fractions = (0.18, 0.48, 0.78)

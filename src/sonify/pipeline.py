@@ -12,7 +12,7 @@ from sonify.audio import Soundtrack
 from sonify.chapters import write_chapters
 from sonify.hud import draw_hook_title, draw_hud
 from sonify.mux import FrameWriter, even, mux_av
-from sonify.sims import create_simulation
+from sonify.sims import create_simulation, resolve_sim_name
 
 ASPECTS = {
     "16:9": (1920, 1080),
@@ -64,6 +64,7 @@ def render_video(
         raise ValueError("fps must be positive")
     if duration <= 0:
         raise ValueError("duration must be positive")
+    sim_name = resolve_sim_name(sim_name)
     frame_w, frame_h = resolve_size(aspect, width, height)
     sim = create_simulation(
         sim_name,
@@ -157,6 +158,7 @@ def render_still(
     root: str | None = None,
     synth: str | None = None,
 ) -> np.ndarray:
+    sim_name = resolve_sim_name(sim_name)
     frame_w, frame_h = resolve_size(aspect, width, height)
     sim = create_simulation(
         sim_name,

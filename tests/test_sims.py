@@ -22,6 +22,10 @@ SIM_CASES = [
     ("sorting", "heapsort", "heapsort"),
     ("sorting", "radix", "radix"),
     ("sorting", "shell", "shell"),
+    ("pendulum", "double", None),
+    ("nbody", "figure8", None),
+    ("wave", "ripple", None),
+    ("sort", "quicksort", "quicksort"),
 ]
 
 
@@ -48,8 +52,8 @@ def test_simulation_steps_and_renders(name: str, preset: str, algo: str | None) 
     assert sim.formula
 
 
-def test_all_five_simulations_registered() -> None:
-    assert set(SIMS) == {"fourier", "orbital", "waves", "boids", "sorting"}
+def test_all_simulations_registered() -> None:
+    assert set(SIMS) == {"fourier", "pendulum", "orbital", "waves", "boids", "sorting"}
 
 
 def test_unknown_simulation_raises() -> None:

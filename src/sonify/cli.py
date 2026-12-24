@@ -9,7 +9,8 @@ from pathlib import Path
 from sonify.config import load_config
 from sonify.gallery import render_gallery
 from sonify.pipeline import render_video
-from sonify.sims import PRESETS, SIMS
+from sonify.sims import PRESETS, SIM_ALIASES, SIMS, resolve_sim_name
+from sonify.studio import run_studio
 
 _CONFIG_KEYS = {
     "sim",
@@ -57,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     render = sub.add_parser("render", help="Render a simulation to H.264 MP4 with soundtrack")
     render.add_argument("--config", default=None, type=Path, help="JSON or YAML parameter file")
-    render.add_argument("--sim", default=None, choices=sorted(SIMS))
+    render.add_argument("--sim", default=None, choices=sorted([*SIMS, *SIM_ALIASES]))
     render.add_argument("--out", default=None, type=Path)
     render.add_argument("--aspect", default="16:9", choices=["16:9", "9:16"])
     render.add_argument("--fps", default=30, type=int, choices=[30, 60])
@@ -111,6 +112,15 @@ def build_parser() -> argparse.ArgumentParser:
     gallery.add_argument("--out", required=True, type=Path)
     gallery.add_argument("--width", default=3200, type=int)
     gallery.add_argument("--height", default=1800, type=int)
+
+    studio = sub.add_parser("studio", help="Open the local dark-mode studio web UI")
+    studio.add_argument("--host", default="127.0.0.1")
+    studio.add_argument("--port", default=8768, type=int)
+    studio.add_argument(
+        "--no-open",
+        action="store_true",
+        help="Do not open a browser window automatically",
+    )
     return parser
 
 
@@ -167,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
             args = _merge_config(args, argv)
             if args.sim is None or args.out is None:
                 raise ValueError("render requires --sim and --out, or a config that sets them")
+            args.sim = resolve_sim_name(args.sim)
             if args.preset is not None:
                 allowed = PRESETS[args.sim]
                 custom = args.sim == "fourier" and (args.path or args.image)
@@ -205,6 +216,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "gallery":
             render_gallery(args.out, width=args.width, height=args.height)
             print(args.out)
+            return 0
+        if args.command == "studio":
+            run_studio(host=args.host, port=args.port, open_browser=not args.no_open)
             return 0
     except (ValueError, RuntimeError, OSError) as exc:
         print(f"sonify: {exc}", file=sys.stderr)

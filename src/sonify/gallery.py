@@ -1,4 +1,4 @@
-"""High-resolution showcase sheet of all five simulations."""
+"""High-resolution showcase sheet of all simulations."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from sonify.themes import get_theme
 
 PANELS = [
     ("fourier", "treble", None, "obsidian", "Fourier  ·  treble"),
+    ("pendulum", "double", None, "solar", "Pendulum  ·  double"),
     ("orbital", "figure8", None, "solar", "Orbital  ·  figure-8"),
     ("waves", "doubleslit", None, "blueprint", "Waves  ·  double-slit"),
     ("boids", "flock", None, "emerald", "Boids  ·  flock"),
@@ -40,21 +41,17 @@ def render_gallery(out_path: str | Path, width: int = 3200, height: int = 1800) 
     margin = 48
     usable_w = width - 2 * margin
     usable_h = height - top - margin
-    # Top row: 3 panels. Bottom row: 2 wider panels.
+    # Two rows of three panels.
     row_h = (usable_h - gap) // 2
-    top_w = (usable_w - 2 * gap) // 3
-    bot_w = (usable_w - gap) // 2
+    col_w = (usable_w - 2 * gap) // 3
 
     frames: list[tuple[np.ndarray, str, tuple[int, int, int, int]]] = []
     for i, (sim, preset, algo, panel_theme, label) in enumerate(PANELS):
-        if i < 3:
-            x = margin + i * (top_w + gap)
-            y = top
-            pw, ph = top_w, row_h
-        else:
-            x = margin + (i - 3) * (bot_w + gap)
-            y = top + row_h + gap
-            pw, ph = bot_w, row_h
+        col = i % 3
+        row = i // 3
+        x = margin + col * (col_w + gap)
+        y = top + row * (row_h + gap)
+        pw, ph = col_w, row_h
         frame = render_still(
             sim,
             theme=panel_theme,
@@ -92,10 +89,10 @@ def render_v2_proof_sheet(out_path: str | Path, logo_path: str | Path) -> Path:
     title_font = load_font("sans", 52)
     sub_font = load_font("sans-reg", 24)
     label_font = load_font("mono", 20)
-    draw.text((56, 36), "SONIFY  v2  PINNACLE", font=title_font, fill=theme.hud_accent)
+    draw.text((56, 36), "SONIFY  v2.1  STUDIO", font=title_font, fill=theme.hud_accent)
     draw.text(
         (56, 102),
-        "MIDI  ·  scales  ·  PNG Fourier contours  ·  physics parameters  ·  Shorts hooks",
+        "Studio UI  ·  pendulum  ·  MIDI  ·  PNG Fourier contours  ·  Shorts hooks",
         font=sub_font,
         fill=theme.hud_muted,
     )

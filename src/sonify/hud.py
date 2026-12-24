@@ -35,9 +35,11 @@ def draw_hud(
     draw.text((pad, pad // 2 + 2), brand, font=brand_font, fill=theme.hud_accent)
     draw.text((pad, pad // 2 + max(14, short // 48)), title, font=title_font, fill=theme.hud_fg)
 
-    items = list(telemetry.items())
-    line = "   ".join(f"{key.upper()}  {value}" for key, value in items)
-    bottom_h = pad * 2 + max(18, short // 32)
+    items = [f"{key.upper()}  {value}" for key, value in telemetry.items()]
+    max_text_w = max(32, w - 2 * pad)
+    meta_lines = _wrap_hud_items(draw, items, meta_font, max_text_w)
+    line_h = max(14, short // 36)
+    bottom_h = pad * 2 + line_h * max(1, len(meta_lines))
     if formula:
         bottom_h += max(16, short // 40)
     draw.rectangle((0, h - bottom_h, w, h), fill=theme.hud_bg)
@@ -45,10 +47,36 @@ def draw_hud(
     if formula:
         draw.text((pad, y), formula, font=formula_font, fill=theme.hud_muted)
         y += max(16, short // 40)
-    draw.text((pad, y), line, font=meta_font, fill=theme.hud_fg)
+    for line in meta_lines:
+        draw.text((pad, y), line, font=meta_font, fill=theme.hud_fg)
+        y += line_h
 
     composed = Image.alpha_composite(image, overlay).convert("RGB")
     return np.asarray(composed, dtype=np.uint8)
+
+
+def _wrap_hud_items(
+    draw: ImageDraw.ImageDraw,
+    items: list[str],
+    font,
+    max_width: int,
+) -> list[str]:
+    if not items:
+        return [""]
+    lines: list[str] = []
+    current = ""
+    for item in items:
+        candidate = item if not current else f"{current}   {item}"
+        bbox = draw.textbbox((0, 0), candidate, font=font)
+        if bbox[2] - bbox[0] <= max_width:
+            current = candidate
+            continue
+        if current:
+            lines.append(current)
+        current = item
+    if current:
+        lines.append(current)
+    return lines
 
 
 def draw_hook_title(
