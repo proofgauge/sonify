@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from sonify.audio import Soundtrack, value_to_hz
+from sonify.audio import Soundtrack
 from sonify.sims.base import Simulation
 
 
@@ -16,7 +16,13 @@ class BoidsSim(Simulation):
         super().__init__(*args, **kwargs)
         self.preset = self.preset or "flock"
         rng = np.random.default_rng(self.seed)
-        self.n = 140 if min(self.width, self.height) < 800 else 200
+        default_n = 140 if min(self.width, self.height) < 800 else 200
+        self.n = int(self.param("count", default_n))
+        if self.n < 2:
+            raise ValueError("count must be at least 2")
+        self.w_sep = float(self.param("separation", 1400.0))
+        self.w_ali = float(self.param("alignment", 3.6))
+        self.w_coh = float(self.param("cohesion", 3.4))
         self.pos = rng.uniform([0, 0], [self.width, self.height], size=(self.n, 2))
         angle = rng.uniform(0, 2 * np.pi, size=self.n)
         speed = rng.uniform(40, 90, size=self.n)
@@ -67,12 +73,14 @@ class BoidsSim(Simulation):
             sep_mask = (dist < sep_r) & (idx != i)
             coh_mask = (dist < coh_r) & (idx != i)
             if np.any(sep_mask):
-                acc[i] -= np.sum(delta[sep_mask] / dist[sep_mask, None] ** 2, axis=0) * 1400.0
+                acc[i] -= (
+                    np.sum(delta[sep_mask] / dist[sep_mask, None] ** 2, axis=0) * self.w_sep
+                )
             if np.any(coh_mask):
                 center = np.mean(self.pos[idx[coh_mask]], axis=0)
-                acc[i] += (center - self.pos[i]) * 3.4
+                acc[i] += (center - self.pos[i]) * self.w_coh
                 avg_v = np.mean(self.vel[idx[coh_mask]], axis=0)
-                acc[i] += (avg_v - self.vel[i]) * 3.6
+                acc[i] += (avg_v - self.vel[i]) * self.w_ali
         # Predator flee + attractor seek
         dpred = self.pos - self.pred
         dp = np.linalg.norm(dpred, axis=1, keepdims=True) + 1e-6
@@ -160,7 +168,7 @@ class BoidsSim(Simulation):
         t = frame / float(fps)
         centroid = np.mean(self.pos, axis=0)
         pan = float(np.clip((centroid[0] / self.width) * 2 - 1, -1, 1))
-        hz = value_to_hz(self.mean_speed, 36.0, 140.0, 55, 79)
+        hz = soundtrack.value_hz(self.mean_speed, 36.0, 140.0, 55, 79)
         soundtrack.drone("swarm", hz, amp=0.055, pan=pan)
         soundtrack.drone("swarm5", hz * 1.5, amp=0.03, pan=-pan)
         if frame % max(1, fps // 5) == 0:

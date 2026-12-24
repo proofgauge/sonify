@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from sonify.audio import Soundtrack, value_to_hz
+from sonify.audio import Soundtrack
 from sonify.canvas import upsample_scalar
 from sonify.sims.base import Simulation
 
@@ -19,9 +19,19 @@ class OrbitalSim(Simulation):
         super().__init__(*args, **kwargs)
         preset = (self.preset or "figure8").lower()
         self.preset = preset
-        self.g = 1.0
+        self.g = float(self.param("gravity", 1.0))
+        if self.g <= 0:
+            raise ValueError("gravity must be positive")
         self.soft = 0.04
+        self.trail_length = int(self.param("trail_length", 360 if preset == "figure8" else 260))
+        if self.trail_length < 2:
+            raise ValueError("trail-length must be at least 2")
         self.pos, self.vel, self.mass, self.names = _preset_bodies(preset)
+        bodies = self.param("bodies", None)
+        if bodies is not None:
+            self.pos, self.vel, self.mass, self.names = _resize_bodies(
+                self.pos, self.vel, self.mass, self.names, int(bodies), self.seed
+            )
         self.n = len(self.mass)
         self.trails: list[list[tuple[float, float]]] = [[] for _ in range(self.n)]
         self.energy = 0.0
@@ -48,9 +58,8 @@ class OrbitalSim(Simulation):
         for i in range(self.n):
             x, y = self._to_screen(self.pos[i])
             self.trails[i].append((x, y))
-            limit = 360 if self.preset == "figure8" else 260
-            if len(self.trails[i]) > limit:
-                self.trails[i] = self.trails[i][-limit:]
+            if len(self.trails[i]) > self.trail_length:
+                self.trails[i] = self.trails[i][-self.trail_length :]
 
     def _acc(self, pos: np.ndarray) -> np.ndarray:
         acc = np.zeros_like(pos)
@@ -160,7 +169,7 @@ class OrbitalSim(Simulation):
         speeds = np.linalg.norm(self.vel, axis=1)
         for i in range(self.n):
             pan = float(np.clip(self.pos[i, 0] / self._extent(), -1.0, 1.0))
-            hz = value_to_hz(float(speeds[i]), 0.0, max(self.speed_ref, 0.2), 48, 76)
+            hz = soundtrack.value_hz(float(speeds[i]), 0.0, max(self.speed_ref, 0.2), 48, 76)
             amp = 0.025 + 0.05 * float(speeds[i] / max(self.speed_ref, 1e-6))
             soundtrack.drone(f"body{i}", hz, amp=amp, pan=pan)
         if self.periapsis:
@@ -218,6 +227,44 @@ def _preset_bodies(preset: str) -> tuple[np.ndarray, np.ndarray, np.ndarray, lis
         vel -= com_v
         return pos, vel, mass, ["α", "β", "p"]
     raise ValueError(f"unknown orbital preset {preset!r}; choose one of: figure8, solar, binary")
+
+
+def _resize_bodies(
+    pos: np.ndarray,
+    vel: np.ndarray,
+    mass: np.ndarray,
+    names: list[str],
+    bodies: int,
+    seed: int,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[str]]:
+    if bodies < 2:
+        raise ValueError("bodies must be at least 2")
+    if bodies == len(mass):
+        return pos, vel, mass, names
+    if bodies < len(mass):
+        return pos[:bodies], vel[:bodies], mass[:bodies], names[:bodies]
+    rng = np.random.default_rng(seed)
+    extra = bodies - len(mass)
+    host = float(np.max(np.linalg.norm(pos, axis=1)) + 0.55)
+    add_pos = []
+    add_vel = []
+    add_mass = []
+    add_names = []
+    for i in range(extra):
+        radius = host + 0.35 * i
+        phase = float(rng.uniform(0, 2 * np.pi))
+        add_pos.append(radius * np.array([np.cos(phase), np.sin(phase)]))
+        speed = np.sqrt(max(mass[0], 1.0) / radius)
+        add_vel.append(speed * np.array([-np.sin(phase), np.cos(phase)]))
+        add_mass.append(0.05)
+        add_names.append(f"x{i + 1}")
+    pos = np.vstack([pos, np.asarray(add_pos)])
+    vel = np.vstack([vel, np.asarray(add_vel)])
+    mass = np.concatenate([mass, np.asarray(add_mass)])
+    names = names + add_names
+    com_v = np.sum(mass[:, None] * vel, axis=0) / np.sum(mass)
+    vel = vel - com_v
+    return pos, vel, mass, names
 
 
 def _min_separation(pos: np.ndarray) -> float:

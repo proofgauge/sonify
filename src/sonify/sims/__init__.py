@@ -35,6 +35,7 @@ def create_simulation(
     path: str | None = None,
     algo: str | None = None,
     seed: int = 7,
+    params: dict | None = None,
 ) -> Simulation:
     if name not in SIMS:
         known = ", ".join(SIMS)
@@ -48,4 +49,5 @@ def create_simulation(
         path=path,
         algo=algo,
         seed=seed,
+        params=params,
     )

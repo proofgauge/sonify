@@ -2,7 +2,7 @@
 
 Studio-grade, CPU-only physics and mathematics visualization with frame-accurate procedural sonification.
 
-`sonify` renders five simulations to H.264 MP4 (16:9 widescreen or 9:16 Shorts) and muxes a 44.1 kHz stereo soundtrack synthesized from the live simulation state.
+`sonify` v2 (Pinnacle Edition) renders five simulations to H.264 MP4 (16:9 widescreen or 9:16 Shorts), muxes a 44.1 kHz stereo soundtrack, and can export Standard MIDI, WAV stems, and YouTube chapter timestamps.
 
 ## Install
 
@@ -20,19 +20,80 @@ sonify render --sim orbital --out short.mp4 --aspect 9:16 --fps 60 --duration 8 
 sonify gallery --out sheet.png
 ```
 
+### MIDI, scales, and synth voices
+
+```bash
+sonify render --sim sorting --algo heapsort --out sort.mp4 --hud \
+  --scale dorian --root D3 --synth marimba --reverb 0.28 \
+  --export-wav sort.wav --export-midi sort.mid
+```
+
+Scales: `pentatonic`, `major`, `minor`, `dorian`, `lydian`, `chromatic`.
+
+Root notes use scientific pitch, for example `C3`, `D3`, `A3`, `F#3`, `Bb2`.
+
+Synth voices: `sine`, `marimba`, `bell`, `pad`. `--reverb` accepts `0..1`.
+
+`--export-midi` writes a Standard MIDI File (Type 1 by default, Type 0 with `--midi-type 0`) with the quantized notes, velocities, and timing from the render.
+
+### Fourier PNG / SVG contours
+
+```bash
+sonify render --sim fourier --image logo.png --harmonics 96 --out logo.mp4 --hud \
+  --scale lydian --root C3 --synth bell --export-midi logo.mid
+```
+
+`--image` extracts the outer contour of a PNG and traces it with Fourier epicycles. `--path` still accepts an SVG or `x y` point list. `--harmonics` sets how many DFT coefficients are kept.
+
+### Physics parameters
+
+| Simulation | Parameters |
+| --- | --- |
+| `fourier` | `--harmonics N`, `--image logo.png`, `--path curve.svg` |
+| `orbital` | `--gravity G`, `--trail-length N`, `--bodies N` |
+| `waves` | `--wave-speed C`, `--damping D`, `--sources N` |
+| `boids` | `--count N`, `--separation W`, `--alignment W`, `--cohesion W` |
+| `sorting` | `--algo quicksort\|mergesort\|heapsort\|radix\|shell`, `--n-items N` |
+
+The same keys can live in `--config render.json` or `--config render.yaml`. CLI flags override the file.
+
+```yaml
+sim: waves
+out: waves.mp4
+preset: ripple
+wave_speed: 0.38
+damping: 0.996
+sources: 5
+scale: minor
+root: A3
+synth: pad
+reverb: 0.2
+hud: true
+```
+
+### Shorts hook titles and chapters
+
+```bash
+sonify render --sim fourier --preset treble --aspect 9:16 --out hook.mp4 --hud \
+  --hook-title "WHAT IF MATH COULD SING?" \
+  --export-chapters chapters.txt
+```
+
+`--hook-title` draws an animated opening title, sized for 9:16 Shorts. `--export-chapters` writes YouTube timestamp chapters starting at `0:00`.
+
 ### Simulations
 
 | `--sim` | What it shows | Useful flags |
 | --- | --- | --- |
-| `fourier` | Fourier epicycles tracing a closed curve | `--preset treble\|star\|heart\|spiral`, `--path curve.svg` |
+| `fourier` | Fourier epicycles tracing a closed curve | `--preset treble\|star\|heart\|spiral`, `--path`, `--image` |
 | `orbital` | N-body gravitational choreography | `--preset figure8\|solar\|binary` |
 | `waves` | 2D wave-equation interference | `--preset doubleslit\|ripple\|cavity` |
 | `boids` | Reynolds flocking with predator and attractor | `--preset flock` |
-| `sorting` | Sorting algorithms as a luminous spectrum | `--algo quicksort\|mergesort\|heapsort\|radix\|shell` |
+| `sorting` | Sorting algorithms as a luminous spectrum | `--algo`, `--n-items` |
 
 Themes: `obsidian`, `blueprint`, `solar`, `emerald`.
 
-`--hud` draws the simulation title, live telemetry, and formula overlay.
+`--hud` draws the simulation title, live telemetry (including scale, root, and synth), and formula overlay.
 
 ## Development
 

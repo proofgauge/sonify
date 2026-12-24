@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from sonify.audio import Soundtrack, midi_to_hz, quantize_hz
+from sonify.audio import Soundtrack, midi_to_hz
+from sonify.contour import extract_contour
 from sonify.sims.base import Simulation
 from sonify.svgpath import load_path
 
@@ -16,14 +17,21 @@ class FourierSim(Simulation):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         preset = (self.preset or "treble").lower()
-        if self.path:
+        image = self.param("image", None)
+        if image:
+            raw = extract_contour(image)
+            self.preset = "image"
+        elif self.path:
             raw = load_path(self.path)
             self.preset = "custom"
         else:
             raw = preset_points(preset)
             self.preset = preset
         samples = resample_closed(raw, 384)
-        self.coeffs = dft_coeffs(samples, keep=72)
+        keep = int(self.param("harmonics", 72))
+        if keep < 2:
+            raise ValueError("harmonics must be at least 2")
+        self.coeffs = dft_coeffs(samples, keep=keep)
         self.duration_hint = 8.0
         self.t = 0.0
         self.trail: list[tuple[float, float]] = []
@@ -57,7 +65,7 @@ class FourierSim(Simulation):
         freqs = np.array([abs(c[0]) for c in self.coeffs[1:8]], dtype=np.float64)
         if amps.size:
             k = float(freqs[np.argmax(amps)])
-            self.dominant_hz = quantize_hz(110.0 * max(k, 1.0))
+            self.dominant_hz = 110.0 * max(k, 1.0)
 
     def _evaluate(self, t: float) -> tuple[np.ndarray, list[tuple[np.ndarray, float]]]:
         omega = 2.0 * np.pi * t
@@ -146,7 +154,7 @@ class FourierSim(Simulation):
         ranked = sorted(self.coeffs[1:], key=lambda c: c[1], reverse=True)[:5]
         peak = max((c[1] for c in ranked), default=1.0)
         for i, (freq, amp, _phase) in enumerate(ranked):
-            hz = midi_to_hz(57 + (abs(int(freq)) % 12) + 12 * (i % 2))
+            hz = soundtrack.q_hz(midi_to_hz(57 + (abs(int(freq)) % 12) + 12 * (i % 2)))
             pan = float(np.clip(np.sin(0.7 * freq + self.t * 2 * np.pi), -1, 1)) * 0.55
             soundtrack.drone(
                 f"harm{i}",

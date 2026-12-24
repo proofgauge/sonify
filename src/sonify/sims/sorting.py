@@ -6,7 +6,7 @@ from collections.abc import Iterator
 
 import numpy as np
 
-from sonify.audio import Soundtrack, value_to_hz
+from sonify.audio import Soundtrack
 from sonify.sims.base import Simulation
 
 ALGOS = ("quicksort", "mergesort", "heapsort", "radix", "shell")
@@ -24,7 +24,10 @@ class SortingSim(Simulation):
             raise ValueError(f"unknown sorting algorithm {algo!r}; choose one of: {known}")
         self.algo = algo
         self.preset = algo
-        self.n = 72 if self.width >= self.height else 56
+        default_n = 72 if self.width >= self.height else 56
+        self.n = int(self.param("n_items", default_n))
+        if not 8 <= self.n <= 256:
+            raise ValueError("n-items must be between 8 and 256")
         rng = np.random.default_rng(self.seed)
         self.values = rng.permutation(self.n).astype(np.int32) + 1
         self.events = list(_events_for(self.algo, self.values.copy()))
@@ -152,7 +155,7 @@ class SortingSim(Simulation):
 
     def emit_audio(self, soundtrack: Soundtrack, frame: int, fps: int) -> None:
         t = frame / float(fps)
-        hz = value_to_hz(float(self.last_pitch_value), 1.0, float(self.n), 52, 88)
+        hz = soundtrack.value_hz(float(self.last_pitch_value), 1.0, float(self.n), 52, 88)
         pan = 0.0
         if self.active is not None:
             pan = float(self.active[0] / max(self.n - 1, 1) * 2 - 1)

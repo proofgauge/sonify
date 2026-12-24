@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from sonify.audio import Soundtrack, value_to_hz
+from sonify.audio import Soundtrack
 from sonify.canvas import upsample_rgb
 from sonify.colormap import wave_rgb
 from sonify.sims.base import Simulation
@@ -22,7 +22,14 @@ class WavesSim(Simulation):
             self.gw, self.gh = 240, 136
         else:
             self.gw, self.gh = 136, 240
-        self.c = 0.45
+        self.c = float(self.param("wave_speed", 0.45))
+        if not 0.05 <= self.c <= 0.70:
+            raise ValueError("wave-speed must be between 0.05 and 0.70 for CFL stability")
+        self.damping = self.param("damping", None)
+        if self.damping is not None:
+            self.damping = float(self.damping)
+            if not 0.90 <= self.damping <= 1.0:
+                raise ValueError("damping must be between 0.90 and 1.0")
         self.u = np.zeros((self.gh, self.gw), dtype=np.float64)
         self.u_prev = np.zeros_like(self.u)
         self.mask = np.ones_like(self.u)
@@ -44,13 +51,16 @@ class WavesSim(Simulation):
             self.line_source = 5
             self.sources.append((self.gw // 10, self.gh // 2, 0.22, 0.38))
         elif preset == "ripple":
-            self.sources.extend(
-                [
-                    (self.gw // 3, self.gh // 3, 0.9, 0.36),
-                    (2 * self.gw // 3, self.gh // 3, 0.9, 0.41),
-                    (self.gw // 2, 2 * self.gh // 3, 1.0, 0.33),
-                ]
-            )
+            count = int(self.param("sources", 3))
+            if count < 1:
+                raise ValueError("sources must be at least 1")
+            for i in range(count):
+                ang = 2 * np.pi * i / count - 0.4
+                x = int(self.gw * (0.5 + 0.28 * np.cos(ang)))
+                y = int(self.gh * (0.5 + 0.28 * np.sin(ang)))
+                x = int(np.clip(x, 3, self.gw - 4))
+                y = int(np.clip(y, 3, self.gh - 4))
+                self.sources.append((x, y, 0.9, 0.33 + 0.03 * i))
         elif preset == "cavity":
             yy, xx = np.mgrid[0 : self.gh, 0 : self.gw]
             self.u = 0.95 * np.sin(5 * np.pi * xx / self.gw) * np.sin(3 * np.pi * yy / self.gh)
@@ -87,7 +97,10 @@ class WavesSim(Simulation):
         )
         u_next = 2.0 * u - self.u_prev + (self.c * self.c) * lap
         # Absorbing sponge at the borders; cavity keeps more energy.
-        damp = 0.9994 if self.preset == "cavity" else 0.9975
+        if self.damping is None:
+            damp = 0.9994 if self.preset == "cavity" else 0.9975
+        else:
+            damp = self.damping
         if self.preset == "cavity":
             u_next[0, :] = 0.0
             u_next[-1, :] = 0.0
@@ -150,7 +163,7 @@ class WavesSim(Simulation):
 
     def emit_audio(self, soundtrack: Soundtrack, frame: int, fps: int) -> None:
         t = frame / float(fps)
-        drone = value_to_hz(self.energy, 0.0, 0.08, 40, 55)
+        drone = soundtrack.value_hz(self.energy, 0.0, 0.08, 40, 55)
         soundtrack.drone("wave", drone, amp=0.07, pan=-0.15)
         soundtrack.drone("wave5", drone * 1.5, amp=0.04, pan=0.2)
         if self.sources and frame % max(1, fps // 4) == 0:

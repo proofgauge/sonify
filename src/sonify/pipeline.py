@@ -9,7 +9,8 @@ from pathlib import Path
 import numpy as np
 
 from sonify.audio import Soundtrack
-from sonify.hud import draw_hud
+from sonify.chapters import write_chapters
+from sonify.hud import draw_hook_title, draw_hud
 from sonify.mux import FrameWriter, even, mux_av
 from sonify.sims import create_simulation
 
@@ -48,10 +49,17 @@ def render_video(
     width: int | None = None,
     height: int | None = None,
     progress: bool = True,
+    params: dict | None = None,
+    scale: str = "pentatonic",
+    root: str = "A3",
+    synth: str = "sine",
+    reverb: float = 0.0,
+    export_wav: str | Path | None = None,
+    export_midi: str | Path | None = None,
+    midi_type: int = 1,
+    hook_title: str | None = None,
+    export_chapters: str | Path | None = None,
 ) -> Path:
-    if fps not in (30, 60) and fps > 0:
-        # Allow test fps values while documenting 30/60 as the studio defaults.
-        pass
     if fps <= 0:
         raise ValueError("fps must be positive")
     if duration <= 0:
@@ -66,10 +74,18 @@ def render_video(
         path=path,
         algo=algo,
         seed=seed,
+        params=params,
     )
     n_frames = max(1, int(round(duration * fps)))
     dt = 1.0 / float(fps)
-    soundtrack = Soundtrack(duration=n_frames / float(fps), fps=fps)
+    soundtrack = Soundtrack(
+        duration=n_frames / float(fps),
+        fps=fps,
+        scale_name=scale,
+        root_name=root,
+        synth=synth,
+        reverb=reverb,
+    )
     out = Path(out_path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -81,14 +97,24 @@ def render_video(
             for i in range(n_frames):
                 sim.step(dt)
                 frame = sim.render()
+                telemetry = dict(sim.telemetry())
                 if hud:
+                    telemetry.update(
+                        {
+                            "scale": scale,
+                            "root": root,
+                            "synth": synth,
+                        }
+                    )
                     frame = draw_hud(
                         frame,
                         sim.theme,
                         sim.title,
-                        sim.telemetry(),
+                        telemetry,
                         formula=sim.formula,
                     )
+                if hook_title:
+                    frame = draw_hook_title(frame, sim.theme, hook_title, i / float(fps))
                 sim.emit_audio(soundtrack, i, fps)
                 writer.write(frame)
                 if progress and (i % max(1, fps) == 0 or i == n_frames - 1):
@@ -104,6 +130,12 @@ def render_video(
             writer.close()
         soundtrack.write_wav(wav)
         mux_av(silent, wav, out)
+        if export_wav:
+            soundtrack.write_wav(export_wav)
+        if export_midi:
+            soundtrack.write_midi(export_midi, midi_type=midi_type)
+        if export_chapters:
+            write_chapters(export_chapters, sim_name, soundtrack.duration, hook_title)
     return out
 
 
@@ -118,6 +150,12 @@ def render_still(
     seed: int = 7,
     width: int | None = None,
     height: int | None = None,
+    params: dict | None = None,
+    hook_title: str | None = None,
+    hook_time: float = 0.4,
+    scale: str | None = None,
+    root: str | None = None,
+    synth: str | None = None,
 ) -> np.ndarray:
     frame_w, frame_h = resolve_size(aspect, width, height)
     sim = create_simulation(
@@ -129,9 +167,19 @@ def render_still(
         path=path,
         algo=algo,
         seed=seed,
+        params=params,
     )
     sim.showcase()
     frame = sim.render()
     if hud:
-        frame = draw_hud(frame, sim.theme, sim.title, sim.telemetry(), formula=sim.formula)
+        telemetry = dict(sim.telemetry())
+        if scale:
+            telemetry["scale"] = scale
+        if root:
+            telemetry["root"] = root
+        if synth:
+            telemetry["synth"] = synth
+        frame = draw_hud(frame, sim.theme, sim.title, telemetry, formula=sim.formula)
+    if hook_title:
+        frame = draw_hook_title(frame, sim.theme, hook_title, hook_time)
     return frame

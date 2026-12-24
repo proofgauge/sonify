@@ -49,3 +49,58 @@ def draw_hud(
 
     composed = Image.alpha_composite(image, overlay).convert("RGB")
     return np.asarray(composed, dtype=np.uint8)
+
+
+def draw_hook_title(
+    frame: np.ndarray,
+    theme: Theme,
+    title: str,
+    time: float,
+    hold: float = 1.8,
+) -> np.ndarray:
+    if not title:
+        return frame
+    if frame.ndim != 3 or frame.shape[2] != 3:
+        raise ValueError("hook title expects an HxWx3 uint8 frame")
+    # Ease in quickly, hold, then fade so the Shorts open stays readable.
+    if time < 0.0 or time > hold:
+        alpha = 0.0
+    elif time < 0.25:
+        alpha = time / 0.25
+    elif time > hold - 0.45:
+        alpha = max(0.0, (hold - time) / 0.45)
+    else:
+        alpha = 1.0
+    if alpha <= 0.0:
+        return frame
+    image = Image.fromarray(frame, mode="RGB").convert("RGBA")
+    overlay = Image.new("RGBA", image.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(overlay)
+    w, h = image.size
+    short = min(w, h)
+    font = load_font("sans", max(28, short // 12))
+    bbox = draw.textbbox((0, 0), title, font=font)
+    tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    # Keep long titles inside the frame.
+    while tw > w * 0.86 and font.size > 18:
+        font = load_font("sans", font.size - 2)
+        bbox = draw.textbbox((0, 0), title, font=font)
+        tw, th = bbox[2] - bbox[0], bbox[3] - bbox[1]
+    x = (w - tw) * 0.5
+    y = h * (0.18 if h > w else 0.42)
+    pad_x, pad_y = max(18, short // 28), max(12, short // 40)
+    plate = (
+        int(x - pad_x),
+        int(y - pad_y),
+        int(x + tw + pad_x),
+        int(y + th + pad_y),
+    )
+    fill = (*theme.hud_bg[:3], int(theme.hud_bg[3] * alpha))
+    draw.rounded_rectangle(plate, radius=max(10, short // 50), fill=fill)
+    text_fill = (*theme.hud_fg, int(255 * alpha))
+    accent = (*theme.hud_accent, int(255 * alpha))
+    draw.text((x, y), title, font=font, fill=text_fill)
+    bar_y = int(y + th + pad_y * 0.45)
+    draw.rectangle((x, bar_y, x + tw * alpha, bar_y + 3), fill=accent)
+    composed = Image.alpha_composite(image, overlay).convert("RGB")
+    return np.asarray(composed, dtype=np.uint8)

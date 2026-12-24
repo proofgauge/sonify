@@ -24,6 +24,7 @@ class Simulation(ABC):
         path: str | None = None,
         algo: str | None = None,
         seed: int = 7,
+        params: dict | None = None,
     ) -> None:
         self.width = width
         self.height = height
@@ -33,8 +34,13 @@ class Simulation(ABC):
         self.path = path
         self.algo = algo
         self.seed = seed
+        self.params = dict(params or {})
         self.step_index = 0
         self.time = 0.0
+
+    def param(self, key: str, default):
+        value = self.params.get(key, default)
+        return default if value is None else value
 
     @abstractmethod
     def step(self, dt: float) -> None:
