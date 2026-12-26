@@ -93,8 +93,7 @@ def render_video(
     with tempfile.TemporaryDirectory(prefix="sonify-") as tmp:
         silent = Path(tmp) / "video.mp4"
         wav = Path(tmp) / "audio.wav"
-        writer = FrameWriter(silent, frame_w, frame_h, fps)
-        try:
+        with FrameWriter(silent, frame_w, frame_h, fps) as writer:
             for i in range(n_frames):
                 sim.step(dt)
                 frame = sim.render()
@@ -127,8 +126,6 @@ def render_video(
                     )
             if progress:
                 print(file=sys.stderr)
-        finally:
-            writer.close()
         soundtrack.write_wav(wav)
         mux_av(silent, wav, out)
         if export_wav:

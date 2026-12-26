@@ -128,3 +128,7 @@ For stereo WAV and muxed video, choose a regular file in a writable directory wi
 A WAV is published after its sample data and header have been finalized. The muxed file is replaced only when the muxer succeeds.
 
 Covered entry points include `mux_av`, `write_wav`. Run `python -m pytest -q tests/test_output_commit.py` to exercise interrupted and successful writes.
+
+## Safe video output
+
+Use `with FrameWriter(path, width, height, fps) as writer:` and call `writer.write(frame)` inside the block. Only a successful block with at least one frame replaces the destination. An error or interrupt stops FFmpeg and discards partial output. Explicit `close()` is also supported. Dimensions are cropped to the even output size. Smaller frames are rejected. Supply RGB arrays with three channels.

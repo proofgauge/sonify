@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import shutil
 import subprocess
 from pathlib import Path
@@ -9,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from sonify._output import staged_output
+from sonify._writer import RGBStream
 
 
 def require_ffmpeg() -> str:
@@ -22,8 +24,10 @@ def even(value: int) -> int:
     return value if value % 2 == 0 else value - 1
 
 
-class FrameWriter:
+class FrameWriter(RGBStream):
     def __init__(self, path: str | Path, width: int, height: int, fps: int) -> None:
+        if width < 2 or height < 2 or not math.isfinite(fps) or fps <= 0:
+            raise ValueError("Expected positive fps and a frame of at least 2 by 2 pixels")
         self.path = Path(path)
         self.width = even(width)
         self.height = even(height)
@@ -52,29 +56,21 @@ class FrameWriter:
             "medium",
             "-crf",
             "18",
-            str(self.path),
         ]
-        self.proc = subprocess.Popen(
-            cmd,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
-        )
+        self._start(cmd, self.path)
 
     def write(self, frame: np.ndarray) -> None:
-        if frame.shape[0] != self.height or frame.shape[1] != self.width:
-            frame = frame[: self.height, : self.width]
-        if self.proc.stdin is None:
-            raise RuntimeError("ffmpeg stdin is closed")
-        self.proc.stdin.write(np.ascontiguousarray(frame, dtype=np.uint8).tobytes())
-
-    def close(self) -> None:
-        if self.proc.stdin is not None:
-            self.proc.stdin.close()
-        stderr = self.proc.stderr.read() if self.proc.stderr is not None else b""
-        code = self.proc.wait()
-        if code != 0:
-            raise RuntimeError(f"ffmpeg video encode failed ({code}): {stderr.decode()[-800:]}")
+        try:
+            if (
+                frame.ndim != 3 or frame.shape[2] != 3
+                or frame.shape[0] < self.height or frame.shape[1] < self.width
+            ):
+                raise ValueError(f"Expected RGB input of at least {self.width} x {self.height}")
+            rgb = frame[: self.height, : self.width]
+            self._send(np.ascontiguousarray(rgb, dtype=np.uint8).tobytes())
+        except BaseException as exc:
+            self._abort(exc)
+            raise
 
 
 def mux_av(video_path: str | Path, audio_path: str | Path, out_path: str | Path) -> Path:
@@ -88,6 +84,12 @@ def mux_av(video_path: str | Path, audio_path: str | Path, out_path: str | Path)
             str(video_path),
             "-i",
             str(audio_path),
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-af",
+            "apad",
             "-c:v",
             "copy",
             "-c:a",
