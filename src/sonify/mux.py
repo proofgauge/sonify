@@ -8,6 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
+from sonify._output import staged_output
+
 
 def require_ffmpeg() -> str:
     path = shutil.which("ffmpeg")
@@ -77,27 +79,27 @@ class FrameWriter:
 
 def mux_av(video_path: str | Path, audio_path: str | Path, out_path: str | Path) -> Path:
     ffmpeg = require_ffmpeg()
-    out = Path(out_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        ffmpeg,
-        "-y",
-        "-i",
-        str(video_path),
-        "-i",
-        str(audio_path),
-        "-c:v",
-        "copy",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "192k",
-        "-shortest",
-        "-movflags",
-        "+faststart",
-        str(out),
-    ]
-    proc = subprocess.run(cmd, capture_output=True, check=False)
-    if proc.returncode != 0:
-        raise RuntimeError(f"ffmpeg mux failed: {proc.stderr.decode()[-800:]}")
-    return out
+    final = Path(out_path)
+    with staged_output(final) as out:
+        cmd = [
+            ffmpeg,
+            "-y",
+            "-i",
+            str(video_path),
+            "-i",
+            str(audio_path),
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-shortest",
+            "-movflags",
+            "+faststart",
+            str(out),
+        ]
+        proc = subprocess.run(cmd, capture_output=True, check=False)
+        if proc.returncode != 0:
+            raise RuntimeError(f"ffmpeg mux failed: {proc.stderr.decode()[-800:]}")
+        return final

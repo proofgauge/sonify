@@ -120,3 +120,11 @@ Themes: `obsidian`, `blueprint`, `solar`, `emerald`.
 ruff check
 pytest
 ```
+
+## Replacing an existing export
+
+For stereo WAV and muxed video, choose a regular file in a writable directory with enough room for a new copy. The exporter prepares the replacement beside the destination. It only replaces the previous file after a successful write and a nonempty result. Symlinks and directory destinations are rejected for these file outputs. A nonempty file can still contain invalid media.
+
+A WAV is published after its sample data and header have been finalized. The muxed file is replaced only when the muxer succeeds.
+
+Covered entry points include `mux_av`, `write_wav`. Run `python -m pytest -q tests/test_output_commit.py` to exercise interrupted and successful writes.
