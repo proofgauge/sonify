@@ -132,3 +132,16 @@ Covered entry points include `mux_av`, `write_wav`. Run `python -m pytest -q tes
 ## Safe video output
 
 Use `with FrameWriter(path, width, height, fps) as writer:` and call `writer.write(frame)` inside the block. Only a successful block with at least one frame replaces the destination. An error or interrupt stops FFmpeg and discards partial output. Explicit `close()` is also supported. Dimensions are cropped to the even output size. Smaller frames are rejected. Supply RGB arrays with three channels.
+
+### Checking Studio menus
+
+To test the native menu colors, form labels and preview at eight window widths,
+start Studio on loopback and pass its printed URL to the test. Run this from
+the repository root with Node.js, Playwright and its Chromium browser installed
+for testing.
+
+```sh
+node tests/check-studio.cjs http://127.0.0.1:8000/
+```
+
+Set `STUDIO_BROWSER` to `webkit` or `firefox` to use that Playwright browser.
