@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
+from sonify._output import check_outputs, staged_output
 from sonify.fonts import load_font
 from sonify.pipeline import render_still
 from sonify.themes import get_theme
@@ -75,13 +76,16 @@ def render_gallery(out_path: str | Path, width: int = 3200, height: int = 1800) 
         draw.text((lx, ly), label, font=label_font, fill=(220, 228, 238))
 
     target = Path(out_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(target, format="PNG")
+    with staged_output(target) as staged:
+        sheet.save(staged, format="PNG")
     return target
 
 
 def render_v2_proof_sheet(out_path: str | Path, logo_path: str | Path) -> Path:
     """Showcase v2 Fourier image contours, music telemetry, Shorts hook, and physics knobs."""
+    target = Path(out_path)
+    inputs = (Path(logo_path),)
+    check_outputs((target,), inputs)
     theme = get_theme("obsidian")
     width, height = 3200, 1800
     sheet = Image.new("RGB", (width, height), (8, 9, 14))
@@ -206,7 +210,6 @@ def render_v2_proof_sheet(out_path: str | Path, logo_path: str | Path) -> Path:
         draw.rectangle((lx - 8, ly - 6, lx + tw + 10, ly + th + 8), fill=(6, 8, 12))
         draw.text((lx, ly), label, font=label_font, fill=(220, 228, 238))
 
-    target = Path(out_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    sheet.save(target, format="PNG")
+    with staged_output(target, inputs=inputs) as staged:
+        sheet.save(staged, format="PNG")
     return target

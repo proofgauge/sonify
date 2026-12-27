@@ -74,9 +74,9 @@ class FrameWriter(RGBStream):
 
 
 def mux_av(video_path: str | Path, audio_path: str | Path, out_path: str | Path) -> Path:
-    ffmpeg = require_ffmpeg()
     final = Path(out_path)
-    with staged_output(final) as out:
+    with staged_output(final, inputs=(Path(video_path), Path(audio_path))) as out:
+        ffmpeg = require_ffmpeg()
         cmd = [
             ffmpeg,
             "-y",

@@ -210,6 +210,7 @@ def main(argv: list[str] | None = None) -> int:
                 midi_type=int(args.midi_type),
                 hook_title=args.hook_title,
                 export_chapters=args.export_chapters,
+                config_path=args.config,
             )
             print(args.out)
             return 0

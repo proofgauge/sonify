@@ -121,13 +121,40 @@ ruff check
 pytest
 ```
 
-## Replacing an existing export
+## Protecting input files and previous exports
 
-For stereo WAV and muxed video, choose a regular file in a writable directory with enough room for a new copy. The exporter prepares the replacement beside the destination. It only replaces the previous file after a successful write and a nonempty result. Symlinks and directory destinations are rejected for these file outputs. A nonempty file can still contain invalid media.
+Use separate files for `--out`, `--export-wav`, `--export-midi` and
+`--export-chapters`. The CLI checks the merged command and configuration
+before rendering. No output may refer to `--config`, `--path`, `--image` or
+another output. This includes hard links, paths through a linked directory
+and different spellings of a file that does not yet exist. The CLI returns
+exit code 1 for a conflict. Symlinks and directories are rejected as file
+destinations. Existing unrelated regular files can be updated.
 
-A WAV is published after its sample data and header have been finalized. The muxed file is replaced only when the muxer succeeds.
+In Python, `render_video` protects the supplied path and image. If you loaded
+a configuration yourself, pass `config_path=...` so that file is also
+protected. This argument only identifies the file. It does not load options.
+`mux_av` checks both input streams, and the proof sheet protects its input logo.
 
-Covered entry points include `mux_av`, `write_wav`. Run `python -m pytest -q tests/test_output_commit.py` to exercise interrupted and successful writes.
+Each requested file is prepared beside its destination. Allow room for all
+new files plus the working video and audio. If an encoder or chapter write
+fails, the previous set stays in place. Once every result is nonempty and
+the paths have been checked again, Sonify replaces the auxiliary files and
+then the MP4. Each rename is atomic on a local filesystem. A crash or rename
+failure during this last step can leave a mixture of versions. Avoid moving
+or editing the files during export.
+
+Standalone WAV, MIDI, chapter, video and gallery writers also use temporary
+files. A nonempty file can still contain invalid data. Verify important
+exports by opening them in the target application.
+
+Run the following checks with the development dependencies and FFmpeg.
+They include an interrupted export followed by a successful retry with
+three silent synthetic frames.
+
+```sh
+python -m pytest -q tests/test_export_paths.py tests/test_output_commit.py tests/test_video_writer.py
+```
 
 ## Safe video output
 
