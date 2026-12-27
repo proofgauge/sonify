@@ -120,3 +120,55 @@ Themes: `obsidian`, `blueprint`, `solar`, `emerald`.
 ruff check
 pytest
 ```
+
+## Protecting input files and previous exports
+
+Use separate files for `--out`, `--export-wav`, `--export-midi` and
+`--export-chapters`. The CLI checks the merged command and configuration
+before rendering. No output may refer to `--config`, `--path`, `--image` or
+another output. This includes hard links, paths through a linked directory
+and different spellings of a file that does not yet exist. The CLI returns
+exit code 1 for a conflict. Symlinks and directories are rejected as file
+destinations. Existing unrelated regular files can be updated.
+
+In Python, `render_video` protects the supplied path and image. If you loaded
+a configuration yourself, pass `config_path=...` so that file is also
+protected. This argument only identifies the file. It does not load options.
+`mux_av` checks both input streams, and the proof sheet protects its input logo.
+
+Each requested file is prepared beside its destination. Allow room for all
+new files plus the working video and audio. If an encoder or chapter write
+fails, the previous set stays in place. Once every result is nonempty and
+the paths have been checked again, Sonify replaces the auxiliary files and
+then the MP4. Each rename is atomic on a local filesystem. A crash or rename
+failure during this last step can leave a mixture of versions. Avoid moving
+or editing the files during export.
+
+Standalone WAV, MIDI, chapter, video and gallery writers also use temporary
+files. A nonempty file can still contain invalid data. Verify important
+exports by opening them in the target application.
+
+Run the following checks with the development dependencies and FFmpeg.
+They include an interrupted export followed by a successful retry with
+three silent synthetic frames.
+
+```sh
+python -m pytest -q tests/test_export_paths.py tests/test_output_commit.py tests/test_video_writer.py
+```
+
+## Safe video output
+
+Use `with FrameWriter(path, width, height, fps) as writer:` and call `writer.write(frame)` inside the block. Only a successful block with at least one frame replaces the destination. An error or interrupt stops FFmpeg and discards partial output. Explicit `close()` is also supported. Dimensions are cropped to the even output size. Smaller frames are rejected. Supply RGB arrays with three channels.
+
+### Checking Studio menus
+
+To test the native menu colors, form labels and preview at eight window widths,
+start Studio on loopback and pass its printed URL to the test. Run this from
+the repository root with Node.js, Playwright and its Chromium browser installed
+for testing.
+
+```sh
+node tests/check-studio.cjs http://127.0.0.1:8000/
+```
+
+Set `STUDIO_BROWSER` to `webkit` or `firefox` to use that Playwright browser.

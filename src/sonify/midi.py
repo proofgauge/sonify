@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from sonify._output import staged_output
+
 PPQ = 480
 DEFAULT_BPM = 120.0
 
@@ -36,7 +38,6 @@ def write_midi(
     if midi_type not in (0, 1):
         raise ValueError("MIDI type must be 0 or 1")
     target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
     tempo_us = int(round(60_000_000 / max(bpm, 1.0)))
     if midi_type == 0:
         track = _track_bytes(
@@ -49,7 +50,9 @@ def write_midi(
         conductor = _track_bytes(_tempo_events(tempo_us, track_name), duration, bpm)
         music = _track_bytes(_note_events(notes, bpm), duration, bpm)
         payload = _header(1, 2) + conductor + music
-    target.write_bytes(payload)
+    with staged_output(target) as staged:
+        if staged.write_bytes(payload) != len(payload):
+            raise OSError("Incomplete MIDI export")
     return target
 
 

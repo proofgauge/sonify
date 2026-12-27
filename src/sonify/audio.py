@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from sonify._output import staged_output
 from sonify.midi import MidiNote, hz_to_midi, write_midi
 
 SAMPLE_RATE = 44100
@@ -305,18 +306,18 @@ def write_wav(
     right: np.ndarray,
     sample_rate: int = SAMPLE_RATE,
 ) -> Path:
-    target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
-    n = min(len(left), len(right))
-    interleaved = np.empty(n * 2, dtype=np.int16)
-    interleaved[0::2] = np.clip(left[:n] * 32767.0, -32767, 32767).astype(np.int16)
-    interleaved[1::2] = np.clip(right[:n] * 32767.0, -32767, 32767).astype(np.int16)
-    with wave.open(str(target), "wb") as wf:
-        wf.setnchannels(2)
-        wf.setsampwidth(2)
-        wf.setframerate(sample_rate)
-        wf.writeframes(interleaved.tobytes())
-    return target
+    final = Path(path)
+    with staged_output(final) as target:
+        n = min(len(left), len(right))
+        interleaved = np.empty(n * 2, dtype=np.int16)
+        interleaved[0::2] = np.clip(left[:n] * 32767.0, -32767, 32767).astype(np.int16)
+        interleaved[1::2] = np.clip(right[:n] * 32767.0, -32767, 32767).astype(np.int16)
+        with wave.open(str(target), "wb") as wf:
+            wf.setnchannels(2)
+            wf.setsampwidth(2)
+            wf.setframerate(sample_rate)
+            wf.writeframes(interleaved.tobytes())
+        return final
 
 
 def read_wav(path: str | Path) -> tuple[int, np.ndarray]:

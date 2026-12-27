@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
+from sonify._output import check_outputs, staged_outputs
 from sonify.audio import Soundtrack
 from sonify.chapters import write_chapters
 from sonify.hud import draw_hook_title, draw_hud
@@ -59,11 +60,20 @@ def render_video(
     midi_type: int = 1,
     hook_title: str | None = None,
     export_chapters: str | Path | None = None,
+    *,
+    config_path: str | Path | None = None,
 ) -> Path:
     if fps <= 0:
         raise ValueError("fps must be positive")
     if duration <= 0:
         raise ValueError("duration must be positive")
+    out = Path(out_path)
+    image = (params or {}).get("image")
+    inputs = tuple(Path(p) for p in (config_path, path, image) if p)
+    sidecars = tuple(Path(p) for p in (export_wav, export_midi, export_chapters) if p)
+    # Check the full set before simulation, and publish the main video last.
+    outputs = (*sidecars, out)
+    check_outputs(outputs, inputs)
     sim_name = resolve_sim_name(sim_name)
     frame_w, frame_h = resolve_size(aspect, width, height)
     sim = create_simulation(
@@ -87,14 +97,13 @@ def render_video(
         synth=synth,
         reverb=reverb,
     )
-    out = Path(out_path)
-    out.parent.mkdir(parents=True, exist_ok=True)
-
-    with tempfile.TemporaryDirectory(prefix="sonify-") as tmp:
+    with (
+        tempfile.TemporaryDirectory(prefix="sonify-") as tmp,
+        staged_outputs(outputs, inputs=inputs) as staged,
+    ):
         silent = Path(tmp) / "video.mp4"
         wav = Path(tmp) / "audio.wav"
-        writer = FrameWriter(silent, frame_w, frame_h, fps)
-        try:
+        with FrameWriter(silent, frame_w, frame_h, fps) as writer:
             for i in range(n_frames):
                 sim.step(dt)
                 frame = sim.render()
@@ -127,16 +136,16 @@ def render_video(
                     )
             if progress:
                 print(file=sys.stderr)
-        finally:
-            writer.close()
         soundtrack.write_wav(wav)
-        mux_av(silent, wav, out)
+        mux_av(silent, wav, staged[out])
         if export_wav:
-            soundtrack.write_wav(export_wav)
+            soundtrack.write_wav(staged[Path(export_wav)])
         if export_midi:
-            soundtrack.write_midi(export_midi, midi_type=midi_type)
+            soundtrack.write_midi(staged[Path(export_midi)], midi_type=midi_type)
         if export_chapters:
-            write_chapters(export_chapters, sim_name, soundtrack.duration, hook_title)
+            write_chapters(
+                staged[Path(export_chapters)], sim_name, soundtrack.duration, hook_title
+            )
     return out
 
 

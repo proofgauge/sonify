@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from sonify._output import staged_output
+
 
 def format_timestamp(seconds: float) -> str:
     total = max(0, int(seconds))
@@ -44,10 +46,12 @@ def write_chapters(
     hook_title: str | None = None,
 ) -> Path:
     target = Path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
     lines = [
         f"{format_timestamp(time)} {title}"
         for time, title in chapter_marks(sim_name, duration, hook_title)
     ]
-    target.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    text = "\n".join(lines) + "\n"
+    with staged_output(target) as staged:
+        if staged.write_text(text, encoding="utf-8") != len(text):
+            raise OSError("Incomplete chapter export")
     return target
